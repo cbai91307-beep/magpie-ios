@@ -1,0 +1,41 @@
+name: MagpieMobile
+options:
+  bundleIdPrefix: com.gong
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+targets:
+  MagpieMobile:
+    type: application
+    platform: iOS
+    sources:
+      - Sources
+    dependencies:
+      - framework: Frameworks/Mobile.xcframework
+        embed: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.gong.magpiemobile
+        MARKETING_VERSION: "0.1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        CODE_SIGNING_ALLOWED: "NO"
+        CODE_SIGN_IDENTITY: ""
+        SWIFT_VERSION: "5.9"
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Magpie
+        UILaunchScreen: {}
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        UIBackgroundModes:
+          - audio
+        ITSAppUsesNonExemptEncryption: false
+schemes:
+  MagpieMobile:
+    build:
+      targets:
+        MagpieMobile: all
+    run:
+      config: Release

@@ -1,0 +1,54 @@
+name: build-ios
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.26.8"
+
+      - name: Prepare magpie source (pinned upstream)
+        run: bash scripts/prepare.sh
+
+      - name: Install gomobile
+        run: |
+          go install golang.org/x/mobile/cmd/gomobile@latest
+          go install golang.org/x/mobile/cmd/gobind@latest
+          "$(go env GOPATH)/bin/gomobile" init
+
+      - name: Bind Go core -> XCFramework
+        run: |
+          mkdir -p iosapp/Frameworks
+          cd magpie-src
+          "$(go env GOPATH)/bin/gomobile" bind -tags nogui -target ios -o ../iosapp/Frameworks/Mobile.xcframework ./mobile
+
+      - name: Generate Xcode project
+        run: |
+          brew install xcodegen
+          cd iosapp && xcodegen generate
+
+      - name: Archive -> unsigned ipa
+        run: |
+          cd iosapp
+          xcodebuild -project MagpieMobile.xcodeproj -scheme MagpieMobile \
+            -configuration Release -destination "generic/platform=iOS" \
+            -archivePath build/MagpieMobile.xcarchive archive \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGN_IDENTITY=""
+          mkdir -p build/Payload
+          cp -R "build/MagpieMobile.xcarchive/Products/Applications/MagpieMobile.app" build/Payload/
+          (cd build && zip -qry MagpieMobile-unsigned.ipa Payload)
+
+      - name: Upload ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: MagpieMobile-unsigned-ipa
+          path: iosapp/build/MagpieMobile-unsigned.ipa
