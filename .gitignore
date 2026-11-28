@@ -4,3 +4,5 @@ iosapp/Frameworks/
 iosapp/build/
 iosapp/Info.plist
 iosapp/*.xcodeproj
+# 本机专用启动器(路径写死)
+推magpie-ios上GitHub.cmd
