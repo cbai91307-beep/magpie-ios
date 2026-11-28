@@ -12,11 +12,18 @@ struct LocalWebView: UIViewRepresentable {
         return wv
     }
 
+    func makeCoordinator() -> Coordinator { Coordinator() }
+
+    // 只在刚创建时装载一次:工具栏开关这类界面状态变化会再走 updateUIView,
+    // 不能因为它们把面板从头加载(用户在页面里的位置就丢了)
+    final class Coordinator {
+        var loaded = false
+    }
+
     func updateUIView(_ wv: WKWebView, context: Context) {
-        let isLocal = wv.url?.host == "127.0.0.1"
-        if !isLocal {
-            wv.load(URLRequest(url: url))
-        }
+        guard !context.coordinator.loaded else { return }
+        context.coordinator.loaded = true
+        wv.load(URLRequest(url: url))
     }
 }
 
@@ -61,7 +68,8 @@ struct ContentView: View {
             }
             .navigationTitle("magpie")
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
+                // topBarTrailing 是 iOS 17 的;部署目标是 16,用 navigationBarTrailing
+                ToolbarItem(placement: .navigationBarTrailing) {
                     HStack(spacing: 12) {
                         Toggle("保活", isOn: $gateway.keepAlive)
                             .toggleStyle(.button)
@@ -73,6 +81,14 @@ struct ContentView: View {
                             }
                         }
                     }
+                }
+            }
+            .safeAreaInset(edge: .bottom) {
+                if let note = gateway.keepAliveNote {
+                    Text(note)
+                        .font(.caption2)
+                        .foregroundStyle(.secondary)
+                        .padding(.vertical, 4)
                 }
             }
         }

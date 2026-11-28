@@ -5,6 +5,10 @@ on:
   push:
     branches: [main]
 
+env:
+  # 与 scripts/prepare.sh 里 go get 的钉子保持一致
+  X_MOBILE_VERSION: v0.0.0-20261117202452-47699113848a
+
 jobs:
   build:
     runs-on: macos-15
@@ -21,15 +25,21 @@ jobs:
 
       - name: Install gomobile
         run: |
-          go install golang.org/x/mobile/cmd/gomobile@latest
-          go install golang.org/x/mobile/cmd/gobind@latest
+          go install "golang.org/x/mobile/cmd/gomobile@${X_MOBILE_VERSION}"
+          go install "golang.org/x/mobile/cmd/gobind@${X_MOBILE_VERSION}"
           "$(go env GOPATH)/bin/gomobile" init
+          # init 内部会 go install gobind@latest 盖掉钉住的版本,重钉回去,
+          # 保证生成器(gobind)与运行时(x/mobile/bind)同一版本
+          go install "golang.org/x/mobile/cmd/gobind@${X_MOBILE_VERSION}"
 
       - name: Bind Go core -> XCFramework
         run: |
+          export PATH="$(go env GOPATH)/bin:$PATH"   # gomobile 从 PATH 里找 gobind
           mkdir -p iosapp/Frameworks
           cd magpie-src
-          "$(go env GOPATH)/bin/gomobile" bind -tags nogui -target ios -o ../iosapp/Frameworks/Mobile.xcframework ./mobile
+          # ios/arm64:只要真机 slice(目标写法必须是 ios/arm64,iosarm64 不是合法平台名),
+          # 免掉模拟器两套架构的整树编译
+          gomobile bind -tags nogui -target ios/arm64 -o ../iosapp/Frameworks/Mobile.xcframework ./mobile
 
       - name: Generate Xcode project
         run: |

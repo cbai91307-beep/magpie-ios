@@ -3,6 +3,11 @@
 // gateway and its page from one process, no GUI, no plugin hosts.
 // Built with -tags nogui, it carries the web UI and the OpenAI/Anthropic
 // endpoints the agents point at.
+//
+// One gateway per process: upstream ends the gateway through a package
+// context that is never armed again (internal/gui backendCtx), so after
+// Stop the next Start would serve the page with no gateway behind it.
+// Start refuses instead; the app asks the user to relaunch it.
 package mobile
 
 import (
@@ -19,21 +24,30 @@ import (
 )
 
 var (
-	mu  sync.Mutex
-	web *gui.Web
+	mu      sync.Mutex
+	web     *gui.Web
+	stopped bool
 )
+
+// errStopped is what Start says after a Stop in this process. The app
+// matches on it to tell the user to relaunch.
+var errStopped = errors.New("magpie: stopped in this process; reopen the app to start again")
 
 // Start boots the gateway and its web page, as `magpie serve --web` does.
 // spec is "<dataDir>|<gatewayAddr>": the data dir keeps magpie's config
 // and cache inside the app sandbox (XDG_* point there), and the gateway
 // addr is host:port, empty meaning 127.0.0.1:3425. The page serves beside
-// it on the same host one port up, magpie's own web habit (3425 → 3430),
-// and WebLink gives the signed-in link the app's web view loads.
+// it on the same host one port up (3425 → 3430, the ports `magpie serve
+// --web` picks by default), and WebLink gives the signed-in link the
+// app's web view loads.
 func Start(spec string) error {
 	mu.Lock()
 	defer mu.Unlock()
 	if web != nil {
 		return errors.New("magpie: already running")
+	}
+	if stopped {
+		return errStopped
 	}
 	dataDir, gwAddr := "", "127.0.0.1:3425"
 	if parts := strings.SplitN(spec, "|", 2); len(parts) == 2 {
@@ -53,16 +67,20 @@ func Start(spec string) error {
 	webAddr := net.JoinHostPort(host, strconv.Itoa(port+5))
 
 	// magpie keeps its files under XDG_* (internal/appdir) and listens by
-	// MAGPIE_ADDR (internal/gateway) — point all of it into the sandbox.
+	// MAGPIE_ADDR (internal/settings) — point all of it into the sandbox,
+	// the folders made so nothing writes outside them.
 	for _, e := range [][2]string{
 		{"XDG_CONFIG_HOME", filepath.Join(dataDir, "config")},
 		{"XDG_CACHE_HOME", filepath.Join(dataDir, "cache")},
 		{"XDG_DATA_HOME", filepath.Join(dataDir, "data")},
 		{"XDG_STATE_HOME", filepath.Join(dataDir, "state")},
-		{"MAGPIE_ADDR", gwAddr},
 	} {
+		if err := os.MkdirAll(e[1], 0o700); err != nil {
+			return fmt.Errorf("magpie: %s: %w", e[1], err)
+		}
 		os.Setenv(e[0], e[1])
 	}
+	os.Setenv("MAGPIE_ADDR", gwAddr)
 
 	w, err := gui.StartWeb(webAddr, "ios")
 	if err != nil {
@@ -73,7 +91,8 @@ func Start(spec string) error {
 }
 
 // Stop shuts the page and the gateway it serves down: Web.Close stops
-// serving and saves the gateway's sessions (stopServing).
+// serving and saves the gateway's sessions (stopServing). The gateway
+// can't be started again in this process — see the package comment.
 func Stop() error {
 	mu.Lock()
 	defer mu.Unlock()
@@ -82,6 +101,7 @@ func Stop() error {
 	}
 	web.Close()
 	web = nil
+	stopped = true
 	return nil
 }
 
