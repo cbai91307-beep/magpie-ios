@@ -22,6 +22,8 @@ targets:
         CODE_SIGN_IDENTITY: ""
         SWIFT_VERSION: "5.9"
         TARGETED_DEVICE_FAMILY: "1"
+        # Go 框架里的 net 包(cgo 解析器)引用 libresolv 的 res_9_* 符号,App 侧必须链上
+        OTHER_LDFLAGS: "-lresolv"
     info:
       path: Info.plist
       properties:
