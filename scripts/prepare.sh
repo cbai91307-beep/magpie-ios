@@ -70,6 +70,7 @@ other_ios internal/dirent/watch_other.go
 iosify internal/pii/guard/coreml/coreml_darwin.go
 other_ios internal/pii/guard/coreml/coreml_other.go
 iosify internal/proc/disclaim_darwin.go # posix_spawn flags it uses are macOS-only
+other_ios internal/proc/disclaim_other.go # 它的兜底同样要 || ios(CI 二跑踩的坑:漏了它→ combinedOutputOwn undefined)
 
 # 裸 .m 文件(无 cgo 条件):gui 包的 cgo Go 文件被排除后,该包在 iOS 下
 # 「不再使用 cgo」,残留的 .m 会让 go build 直接报 Objective-C not allowed——
