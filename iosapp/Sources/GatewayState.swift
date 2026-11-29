@@ -41,12 +41,12 @@ final class GatewayState: ObservableObject {
             bootError = "网关已停止:请上滑关闭本 App 后重新打开,再启动网关"
             return
         }
-        do {
-            // gobind 生成的是 C 函数(MobileStart/MobileStop/MobileWebLink),
-            // 不是 Mobile.start 这类类方法;Go 侧错误文本在 localizedDescription 里
-            _ = try MobileStart("\(dataDir)|127.0.0.1:\(Self.port)")
-        } catch {
-            bootError = error.localizedDescription
+        // gobind 生成的是 C 函数(MobileStart/MobileStop/MobileWebLink),
+        // NSError** 在 Swift 里是显式 NSErrorPointer 参数(&err),不自动转 throws
+        var err: NSError?
+        _ = MobileStart("\(dataDir)|127.0.0.1:\(Self.port)", &err)
+        if let e = err {
+            bootError = e.localizedDescription
             return
         }
         running = true
@@ -67,7 +67,8 @@ final class GatewayState: ObservableObject {
         if MobileRunning() {
             stoppedOnce = true
             Task.detached(priority: .userInitiated) {
-                _ = try? MobileStop()
+                var err: NSError?
+                _ = MobileStop(&err)
             }
         }
     }
