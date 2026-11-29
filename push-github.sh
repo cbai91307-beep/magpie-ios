@@ -9,8 +9,8 @@ export GCM_INTERACTIVE=gui   # 允许弹浏览器/授权窗
 
 REPO_NAME="${1:-magpie-ios}"
 
-# 1. 拿凭据:没有授权就弹 GitHub 登录
-CRED=$(printf "protocol=https\nhost=github.com\n\n" | git credential fill 2>/dev/null | grep -E "^(username|password)=" || true)
+# 1. 拿凭据:没有授权就弹 GitHub 登录(GCM 直接调用,绕过 C 盘 gitconfig 权限问题)
+CRED=$(printf "protocol=https\nhost=github.com\n\n" | GCM_INTERACTIVE=always git-credential-manager get 2>/dev/null | grep -E "^(username|password)=" || true)
 if [ -z "$CRED" ]; then
   echo "没有拿到 GitHub 授权(窗口被关掉或超时)"
   exit 1
@@ -38,7 +38,7 @@ fi
 # 3. 推送(push 到 main 自动触发 Actions build-ios)
 git remote remove origin 2>/dev/null || true
 git remote add origin "https://github.com/$LOGIN/$REPO_NAME.git"
-git push -u origin main
+git -c credential.helper=manager push -u origin main
 echo
 echo "推送完成。CI 在这里跑(出未签名 ipa):"
 echo "https://github.com/$LOGIN/$REPO_NAME/actions"
